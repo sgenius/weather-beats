@@ -73,6 +73,19 @@ describe('fillSandboxTrend', () => {
     expect(filled.hours[1].humidityPercent).toBe(55);
   });
 });
+describe('fillSandboxTrend - precipitation amount', () => {
+  it('ramps from 0 at a dry endpoint, ignoring its leftover amount', () => {
+    let draft = updateSandboxHour(flat(), 0, { precipitationAmountMm: 8 });
+    draft = updateSandboxHour(draft, 1, { precipitationType: 'rain' });
+    draft = updateSandboxHour(draft, 2, {
+      precipitationType: 'rain',
+      precipitationAmountMm: 2,
+    });
+    const filled = fillSandboxTrend(draft, 'precipitationAmountMm', 0, 2);
+    expect(filled.hours[1].precipitationAmountMm).toBe(1);
+  });
+});
+
 describe('sandboxDraftToTimeline', () => {
   it('builds one hourly sample per draft hour from the start time', () => {
     const timeline = sandboxDraftToTimeline({

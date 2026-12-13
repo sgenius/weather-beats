@@ -70,8 +70,8 @@ export function fillSandboxTrend(
   assertHourIndex(from);
   assertHourIndex(to);
   const [start, end] = from <= to ? [from, to] : [to, from];
-  const startValue = draft.hours[start][field];
-  const endValue = draft.hours[end][field];
+  const startValue = effectiveValue(draft.hours[start], field);
+  const endValue = effectiveValue(draft.hours[end], field);
   return {
     ...draft,
     hours: draft.hours.map((hour, i) => {
@@ -123,6 +123,13 @@ export function sandboxDraftToTimeline(draft: SandboxDraft): WeatherTimeline {
       };
     }),
   };
+}
+
+/** A dry hour's leftover amount is ignored here, as in the timeline. */
+function effectiveValue(hour: SandboxHourValues, field: TrendField): number {
+  return field === 'precipitationAmountMm' && hour.precipitationType === 'none'
+    ? 0
+    : hour[field];
 }
 
 function assertHourIndex(index: number): void {
