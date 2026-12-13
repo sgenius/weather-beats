@@ -5,6 +5,8 @@ interface TransportControlsProps {
   /** Disables (Re)start - e.g. while the data to play is still loading, so
    * a too-eager click can't play a stale placeholder instead. */
   restartDisabled?: boolean;
+  /** What a disabled Play button says instead; defaults to "Loading…". */
+  restartDisabledLabel?: string;
   onRestart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -18,6 +20,7 @@ interface TransportControlsProps {
 export function TransportControls({
   state,
   restartDisabled = false,
+  restartDisabledLabel = 'Loading…',
   onRestart,
   onPause,
   onResume,
@@ -29,7 +32,7 @@ export function TransportControls({
     <div>
       <button type="button" onClick={onRestart} disabled={restartDisabled}>
         {restartDisabled && state === 'stopped'
-          ? 'Loading…'
+          ? restartDisabledLabel
           : state === 'stopped'
             ? '▶ Play'
             : '↻ Restart'}

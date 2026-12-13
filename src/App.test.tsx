@@ -219,6 +219,43 @@ describe('App', () => {
     expect(plan.tracks).toEqual(expected.tracks);
   });
 
+  it('offers only Now mode for the one-hour sandbox, keeping Next 12h for live weather', async () => {
+    const forecast = structuredClone(fakeForecast);
+    const hours = Array.from({ length: 13 }, (_, i) => i);
+    forecast.hourly = {
+      time: hours.map((i) => `2026-09-24T${String(9 + i).padStart(2, '0')}:00`),
+      temperature_2m: hours.map(() => 3),
+      relative_humidity_2m: hours.map(() => 61),
+      cloud_cover: hours.map(() => 45),
+      precipitation: hours.map(() => 0),
+      snowfall: hours.map(() => 0),
+    };
+    vi.spyOn(openMeteo, 'fetchForecast').mockResolvedValue(forecast);
+    render(<App />);
+    fireEvent.click(await screen.findByLabelText('Next 12h (12s)'));
+    await screen.findByRole('heading', { name: 'Live weather' });
+
+    fireEvent.click(screen.getByLabelText('Sandbox'));
+    expect(
+      screen.getByLabelText('Next 12h (12s) (unavailable)'),
+    ).toBeDisabled();
+    expect(screen.getByLabelText('Now (6s)')).toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Live weather' }));
+    expect(screen.getByLabelText('Next 12h (12s)')).toBeChecked();
+  });
+
+  it('disables Play while the sandbox has no time of day, instead of throwing', () => {
+    render(<App />);
+    fireEvent.click(screen.getByLabelText('Sandbox'));
+    fireEvent.change(screen.getByLabelText('Time of day'), {
+      target: { value: '' },
+    });
+    expect(
+      screen.getByRole('button', { name: '▶ Play (set a time of day)' }),
+    ).toBeDisabled();
+  });
+
   it('shows an error and offers only the sandbox when the live weather request fails', async () => {
     vi.spyOn(openMeteo, 'fetchForecast').mockRejectedValue(
       new Error('Weather request failed: 500'),

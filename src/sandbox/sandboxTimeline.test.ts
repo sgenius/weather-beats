@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SANDBOX_VALUES,
+  isValidTimeOfDay,
   sandboxValuesToTimeline,
 } from './sandboxTimeline';
+
+describe('isValidTimeOfDay', () => {
+  it('accepts HH:MM and rejects a cleared or half-typed time input', () => {
+    expect(isValidTimeOfDay('08:30')).toBe(true);
+    expect(isValidTimeOfDay('')).toBe(false);
+    expect(isValidTimeOfDay('8:')).toBe(false);
+  });
+});
 
 describe('sandboxValuesToTimeline', () => {
   it('builds a single-sample timeline, zeroing amount when there is no precipitation', () => {

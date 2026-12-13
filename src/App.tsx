@@ -22,6 +22,7 @@ import {
 import { SandboxNowForm } from './sandbox/SandboxNowForm';
 import {
   DEFAULT_SANDBOX_VALUES,
+  isValidTimeOfDay,
   sandboxValuesToTimeline,
   type SandboxNowValues,
 } from './sandbox/sandboxTimeline';
@@ -49,6 +50,8 @@ function AppContent() {
   // then, and the theme keeps following the sandbox until it arrives.
   const activeTimeline =
     activeSource === 'sandbox' ? sandboxTimeline : liveWeather.timeline;
+  const sandboxIncomplete =
+    activeSource === 'sandbox' && !isValidTimeOfDay(sandboxValues.timeOfDay);
   useWeatherStateTheme(
     classifyWeatherState((activeTimeline ?? sandboxTimeline).samples[0]),
   );
@@ -57,6 +60,10 @@ function AppContent() {
   // which requires a user gesture (PLAN.md §4.6) - never auto-started.
   const renderer = useMemo(() => new ToneAudioRenderer(), []);
   const [mode, setMode] = useState<PlaybackMode>('now');
+  // A single sample has no forecast to spread over Next 12h; the choice is
+  // kept for when a multi-hour source is picked again.
+  const next12hUnavailable = activeTimeline?.samples.length === 1;
+  const activeMode = next12hUnavailable ? 'now' : mode;
   const [transportState, setTransportState] =
     useState<TransportState>('stopped');
   const [volume, setVolume] = useState(1);
@@ -73,9 +80,9 @@ function AppContent() {
   }
 
   async function handleRestart() {
-    if (!activeTimeline) return;
+    if (!activeTimeline || sandboxIncomplete) return;
+    const plan = buildScorePlan(activeTimeline, DEFAULT_MAPPING, activeMode);
     setTransportState('playing');
-    const plan = buildScorePlan(activeTimeline, DEFAULT_MAPPING, mode);
     await renderer.play(plan, markStopped);
     // Only now has play() stopped the previous piece: set earlier, the new
     // plan would briefly show at the old piece's position.
@@ -119,10 +126,17 @@ function AppContent() {
         liveUnavailable={liveUnavailable}
         onChange={setSource}
       />
-      <PlaybackModeToggle mode={mode} onChange={setMode} />
+      <PlaybackModeToggle
+        mode={activeMode}
+        next12hUnavailable={next12hUnavailable}
+        onChange={setMode}
+      />
       <TransportControls
         state={transportState}
-        restartDisabled={!activeTimeline}
+        restartDisabled={!activeTimeline || sandboxIncomplete}
+        restartDisabledLabel={
+          sandboxIncomplete ? '▶ Play (set a time of day)' : undefined
+        }
         onRestart={handleRestart}
         onPause={handlePause}
         onResume={handleResume}
