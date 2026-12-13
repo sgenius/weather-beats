@@ -15,6 +15,10 @@ import {
 import { LocationPicker } from './location/LocationPicker';
 import { LocationStatus } from './location/LocationStatus';
 import { useActiveLocation } from './location/useActiveLocation';
+import {
+  PlaybackSourceToggle,
+  type PlaybackSource,
+} from './sandbox/PlaybackSourceToggle';
 import { SandboxNowForm } from './sandbox/SandboxNowForm';
 import {
   DEFAULT_SANDBOX_VALUES,
@@ -38,7 +42,16 @@ function AppContent() {
   const { location, setSearchedLocation } = useActiveLocation();
   const [unit, setUnit] = useTemperatureUnit();
   const liveWeather = useWeatherTimeline(location.coordinates);
-  useWeatherStateTheme(classifyWeatherState(sandboxTimeline.samples[0]));
+  const [source, setSource] = useState<PlaybackSource>('live');
+  const liveUnavailable = liveWeather.status === 'error';
+  const activeSource = liveUnavailable ? 'sandbox' : source;
+  // Undefined only while live weather is still loading - Play is disabled
+  // then, and the theme keeps following the sandbox until it arrives.
+  const activeTimeline =
+    activeSource === 'sandbox' ? sandboxTimeline : liveWeather.timeline;
+  useWeatherStateTheme(
+    classifyWeatherState((activeTimeline ?? sandboxTimeline).samples[0]),
+  );
 
   // Lazy: constructing this touches no audio hardware until play() runs,
   // which requires a user gesture (PLAN.md §4.6) - never auto-started.
@@ -51,10 +64,6 @@ function AppContent() {
   // not a plan rebuilt from inputs that may have changed since.
   const [nowPlaying, setNowPlaying] = useState<NowPlaying>();
   const positionSeconds = usePlaybackPosition(renderer, transportState);
-  const activeTimeline =
-    liveWeather.status === 'ready' && liveWeather.timeline
-      ? liveWeather.timeline
-      : sandboxTimeline;
 
   // Stopped (explicitly or at the end) puts the panel back to idle, clearing
   // its live region - silent, unlike rewinding its weather line to "Now".
@@ -64,6 +73,7 @@ function AppContent() {
   }
 
   async function handleRestart() {
+    if (!activeTimeline) return;
     setTransportState('playing');
     const plan = buildScorePlan(activeTimeline, DEFAULT_MAPPING, mode);
     await renderer.play(plan, markStopped);
@@ -97,17 +107,22 @@ function AppContent() {
       <h1>Weather Beats</h1>
       <p>
         Stage 1 in progress. The page theme reflects the classified weather
-        state (PLAN.md §5.1) - try adding rain or dropping the temperature below
-        10°C in the sandbox.
+        state (PLAN.md §5.1) of the weather being played - switch to the sandbox
+        and try adding rain or dropping the temperature below 10°C.
       </p>
       <LocationStatus location={location} />
       <LocationPicker onLocate={setSearchedLocation} />
       <UnitToggle unit={unit} onChange={setUnit} />
 
+      <PlaybackSourceToggle
+        source={activeSource}
+        liveUnavailable={liveUnavailable}
+        onChange={setSource}
+      />
       <PlaybackModeToggle mode={mode} onChange={setMode} />
       <TransportControls
         state={transportState}
-        restartDisabled={liveWeather.status === 'loading'}
+        restartDisabled={!activeTimeline}
         onRestart={handleRestart}
         onPause={handlePause}
         onResume={handleResume}
