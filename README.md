@@ -5,12 +5,12 @@ turns it into a short, replayable soundscape you can listen to and identify
 by ear. See [`PLAN.md`](./PLAN.md) for the product plan and staged roadmap,
 and [`coding-standards.md`](./coding-standards.md) for how we work.
 
-> Status: Stage 1 (MVP) in progress - steps 1-7 of 10 are merged: data
+> Status: Stage 1 (MVP) in progress - steps 1-8 of 10 are merged: data
 > display, location + units, live weather, the sonification core (both
-> playback modes), the Tone.js audio renderer, and full transport controls
-> (mode toggle, restart/pause/stop/volume). Press Play in the running app to
-> hear it. Remaining: the "what you're hearing" panel, the full sandbox, and
-> polish/exit-criteria. See the [tracking issue](https://github.com/sgenius/weather-beats/issues/14)
+> playback modes), the Tone.js audio renderer, full transport controls
+> (mode toggle, restart/pause/stop/volume), and the "what you're hearing"
+> panel. Press Play in the running app to hear it. Remaining: the full
+> sandbox and polish/exit-criteria. See the [tracking issue](https://github.com/sgenius/weather-beats/issues/14)
 > for the current PR-by-PR checklist.
 
 ## Getting started

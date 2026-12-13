@@ -88,7 +88,8 @@ worth questioning by default.
   cap.
   - Each PR in the split branches off `main` directly — no stacking a PR's
     branch on top of another PR's branch.
-  - Don't self-subscribe to PR/CI activity to auto-continue; wait for the
+  - Subscribe to each PR's activity once it's open, so automated review
+    findings and CI results are handled as they arrive. Still wait for the
     reviewer to say a PR's been reviewed in the working conversation before
     starting the next one.
   - For work spanning several PRs, keep a fresh tracking issue listing them
