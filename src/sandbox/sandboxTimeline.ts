@@ -25,6 +25,12 @@ export const DEFAULT_SANDBOX_VALUES: SandboxNowValues = {
   timeOfDay: '08:00',
 };
 
+/** An <input type="time"> reads "" while cleared or half-typed - not a
+ * time a sample can be built from. */
+export function isValidTimeOfDay(timeOfDay: string): boolean {
+  return /^\d{2}:\d{2}/.test(timeOfDay);
+}
+
 /**
  * Builds the single-sample WeatherTimeline the sandbox form describes.
  * epochMs uses the browser's "today" at the chosen time of day - a

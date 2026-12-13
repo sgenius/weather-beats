@@ -19,6 +19,15 @@ describe('PlaybackModeToggle', () => {
     expect(screen.getByLabelText('Now (6s)')).not.toBeChecked();
   });
 
+  it('disables Next 12h when there is no forecast to play', () => {
+    render(
+      <PlaybackModeToggle mode="now" next12hUnavailable onChange={vi.fn()} />,
+    );
+    expect(
+      screen.getByLabelText('Next 12h (12s) (unavailable)'),
+    ).toBeDisabled();
+  });
+
   it('has no detectable accessibility violations', async () => {
     const { container } = render(
       <PlaybackModeToggle mode="now" onChange={vi.fn()} />,

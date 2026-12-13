@@ -10,6 +10,12 @@ import { axe } from 'jest-axe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ToneAudioRenderer } from './audio/toneAudioRenderer';
+import {
+  DEFAULT_SANDBOX_VALUES,
+  sandboxValuesToTimeline,
+} from './sandbox/sandboxTimeline';
+import { buildScorePlan } from './sonification/buildScorePlan';
+import { DEFAULT_MAPPING } from './sonification/defaultMapping';
 import * as geocoding from './location/geocoding';
 import * as openMeteo from './weather/openMeteo';
 import { clearWeatherCache } from './weather/weatherCache';
@@ -67,6 +73,7 @@ describe('App', () => {
 
   it('re-themes the page to match the classified weather state as sandbox input changes', () => {
     render(<App />);
+    fireEvent.click(screen.getByLabelText('Sandbox'));
     expect(document.documentElement.dataset.state).toBe('fair');
 
     fireEvent.change(screen.getByLabelText('Precipitation'), {
@@ -180,7 +187,76 @@ describe('App', () => {
     expect(live).toBeEmptyDOMElement();
   });
 
-  it('shows an error message when the live weather request fails', async () => {
+  it('themes the page by the live weather until Sandbox is chosen to play', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Live weather' });
+    await waitFor(() =>
+      expect(document.documentElement.dataset.state).toBe('too-cold'),
+    ); // 3°C
+
+    fireEvent.click(screen.getByLabelText('Sandbox'));
+    expect(document.documentElement.dataset.state).toBe('fair'); // 18°C
+  });
+
+  it('plays the sandbox timeline once Sandbox is chosen', async () => {
+    const play = vi
+      .spyOn(ToneAudioRenderer.prototype, 'play')
+      .mockResolvedValue();
+    render(<App />);
+    fireEvent.click(screen.getByLabelText('Sandbox'));
+    fireEvent.change(screen.getByLabelText('Temperature (°C)'), {
+      target: { value: '30' },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Play' }));
+
+    const [plan] = play.mock.calls[0];
+    const expected = buildScorePlan(
+      sandboxValuesToTimeline({ ...DEFAULT_SANDBOX_VALUES, temperatureC: 30 }),
+      DEFAULT_MAPPING,
+      'now',
+    );
+    expect(plan.tracks).toEqual(expected.tracks);
+  });
+
+  it('offers only Now mode for the one-hour sandbox, keeping Next 12h for live weather', async () => {
+    const forecast = structuredClone(fakeForecast);
+    const hours = Array.from({ length: 13 }, (_, i) => i);
+    forecast.hourly = {
+      time: hours.map((i) => `2026-09-24T${String(9 + i).padStart(2, '0')}:00`),
+      temperature_2m: hours.map(() => 3),
+      relative_humidity_2m: hours.map(() => 61),
+      cloud_cover: hours.map(() => 45),
+      precipitation: hours.map(() => 0),
+      snowfall: hours.map(() => 0),
+    };
+    vi.spyOn(openMeteo, 'fetchForecast').mockResolvedValue(forecast);
+    render(<App />);
+    fireEvent.click(await screen.findByLabelText('Next 12h (12s)'));
+    await screen.findByRole('heading', { name: 'Live weather' });
+
+    fireEvent.click(screen.getByLabelText('Sandbox'));
+    expect(
+      screen.getByLabelText('Next 12h (12s) (unavailable)'),
+    ).toBeDisabled();
+    expect(screen.getByLabelText('Now (6s)')).toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Live weather' }));
+    expect(screen.getByLabelText('Next 12h (12s)')).toBeChecked();
+  });
+
+  it('disables Play while the sandbox has no time of day, instead of throwing', () => {
+    render(<App />);
+    fireEvent.click(screen.getByLabelText('Sandbox'));
+    fireEvent.change(screen.getByLabelText('Time of day'), {
+      target: { value: '' },
+    });
+    expect(
+      screen.getByRole('button', { name: '▶ Play (set a time of day)' }),
+    ).toBeDisabled();
+  });
+
+  it('shows an error and offers only the sandbox when the live weather request fails', async () => {
     vi.spyOn(openMeteo, 'fetchForecast').mockRejectedValue(
       new Error('Weather request failed: 500'),
     );
@@ -189,6 +265,9 @@ describe('App', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Weather request failed: 500',
     );
+    expect(screen.getByLabelText('Live weather (unavailable)')).toBeDisabled();
+    expect(screen.getByLabelText('Sandbox')).toBeChecked();
+    expect(screen.getByRole('button', { name: '▶ Play' })).toBeEnabled();
   });
 
   it('has no detectable accessibility violations', async () => {
