@@ -102,6 +102,8 @@ export class ToneAudioRenderer implements AudioRenderer {
   private fadeGain: Tone.Gain | undefined;
   private volumeGain: Tone.Gain | undefined;
   private readonly chains = new Map<TrackId, TrackChain>();
+  /** When the latest start/pause/stop takes effect - see getPositionSeconds. */
+  private commandAt = 0;
 
   private ensureBus(): { fadeGain: Tone.Gain; volumeGain: Tone.Gain } {
     if (!this.volumeGain) {
@@ -166,18 +168,18 @@ export class ToneAudioRenderer implements AudioRenderer {
       () => onEnded?.(),
       plan.durationSeconds + plan.fadeOutSeconds,
     );
-    transport.start();
+    transport.start(this.nextCommandTime());
   }
 
   pause(): void {
     for (const chain of this.chains.values()) {
       silence(chain);
     }
-    Tone.getTransport().pause();
+    Tone.getTransport().pause(this.nextCommandTime());
   }
 
   resume(): void {
-    Tone.getTransport().start();
+    Tone.getTransport().start(this.nextCommandTime());
   }
 
   stop(): void {
@@ -185,7 +187,7 @@ export class ToneAudioRenderer implements AudioRenderer {
       silence(chain);
     }
     const transport = Tone.getTransport();
-    transport.stop();
+    transport.stop(this.nextCommandTime());
     transport.cancel(0);
   }
 
@@ -195,8 +197,20 @@ export class ToneAudioRenderer implements AudioRenderer {
   }
 
   getPositionSeconds(): number {
-    // Transport.seconds reads ahead by the context's scheduling lookahead;
-    // Tone.immediate() is what's actually reaching the speakers now.
-    return Tone.getTransport().getSecondsAtTime(Tone.immediate());
+    // Read at Tone.immediate() - what's reaching the speakers now - not at
+    // Transport.seconds' now(), which runs a scheduling lookahead (~0.1s)
+    // ahead. But transport commands land at now() too, so never read from
+    // before the latest one: that would show a pause short of where it
+    // froze, or the previous piece's position right after a restart.
+    return Tone.getTransport().getSecondsAtTime(
+      Math.max(Tone.immediate(), this.commandAt),
+    );
+  }
+
+  /** The time Tone would default a transport command to, kept so
+   * getPositionSeconds knows when it takes effect. */
+  private nextCommandTime(): number {
+    this.commandAt = Tone.now();
+    return this.commandAt;
   }
 }

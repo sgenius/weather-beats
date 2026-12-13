@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { PlaybackMode, ScorePlan, WeatherTimeline } from './contracts';
+import type { PlaybackMode } from './contracts';
 import { PlaybackModeToggle } from './audio/PlaybackModeToggle';
 import { ToneAudioRenderer } from './audio/toneAudioRenderer';
 import {
@@ -8,7 +8,10 @@ import {
 } from './audio/TransportControls';
 import { DataDisplayPanel } from './display/DataDisplayPanel';
 import { usePlaybackPosition } from './hearing/usePlaybackPosition';
-import { WhatYoureHearingPanel } from './hearing/WhatYoureHearingPanel';
+import {
+  WhatYoureHearingPanel,
+  type NowPlaying,
+} from './hearing/WhatYoureHearingPanel';
 import { LocationPicker } from './location/LocationPicker';
 import { LocationStatus } from './location/LocationStatus';
 import { useActiveLocation } from './location/useActiveLocation';
@@ -46,10 +49,7 @@ function AppContent() {
   const [volume, setVolume] = useState(1);
   // What was last handed to the renderer - the panel must describe that,
   // not a plan rebuilt from inputs that may have changed since.
-  const [nowPlaying, setNowPlaying] = useState<{
-    plan: ScorePlan;
-    timeline: WeatherTimeline;
-  }>();
+  const [nowPlaying, setNowPlaying] = useState<NowPlaying>();
   const positionSeconds = usePlaybackPosition(renderer, transportState);
   const activeTimeline =
     liveWeather.status === 'ready' && liveWeather.timeline
@@ -59,8 +59,10 @@ function AppContent() {
   async function handleRestart() {
     setTransportState('playing');
     const plan = buildScorePlan(activeTimeline, DEFAULT_MAPPING, mode);
-    setNowPlaying({ plan, timeline: activeTimeline });
     await renderer.play(plan, () => setTransportState('stopped'));
+    // Only now has play() stopped the previous piece: set earlier, the new
+    // plan would briefly show at the old piece's position.
+    setNowPlaying({ plan, timeline: activeTimeline });
   }
 
   function handlePause() {
@@ -106,14 +108,11 @@ function AppContent() {
         volume={volume}
         onVolumeChange={handleVolumeChange}
       />
-      {nowPlaying && (
-        <WhatYoureHearingPanel
-          plan={nowPlaying.plan}
-          timeline={nowPlaying.timeline}
-          unit={unit}
-          positionSeconds={positionSeconds}
-        />
-      )}
+      <WhatYoureHearingPanel
+        nowPlaying={nowPlaying}
+        unit={unit}
+        positionSeconds={positionSeconds}
+      />
 
       {liveWeather.status === 'loading' && <p>Loading weather…</p>}
       {liveWeather.status === 'error' && (

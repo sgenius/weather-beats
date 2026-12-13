@@ -24,8 +24,7 @@ function renderPanel(mode: PlaybackMode, positionSeconds: number) {
   const plan = buildScorePlan(timeline, DEFAULT_MAPPING, mode);
   return render(
     <WhatYoureHearingPanel
-      plan={plan}
-      timeline={timeline}
+      nowPlaying={{ plan, timeline }}
       unit="celsius"
       positionSeconds={positionSeconds}
     />,
@@ -66,6 +65,26 @@ describe('WhatYoureHearingPanel', () => {
     expect(
       renderPanel('now', 0).container.querySelector('.hearing-ticks'),
     ).toBeNull();
+  });
+
+  it('mounts the weather live region empty before the first Play, then fills that same node', () => {
+    const plan = buildScorePlan(timeline, DEFAULT_MAPPING, 'now');
+    const { container, rerender } = render(
+      <WhatYoureHearingPanel unit="celsius" positionSeconds={0} />,
+    );
+    expect(screen.getByText(/^Press Play/)).toBeInTheDocument();
+    const live = container.querySelector('[aria-live]');
+    expect(live).toBeEmptyDOMElement();
+
+    rerender(
+      <WhatYoureHearingPanel
+        nowPlaying={{ plan, timeline }}
+        unit="celsius"
+        positionSeconds={0}
+      />,
+    );
+    expect(container.querySelector('[aria-live]')).toBe(live);
+    expect(live).toHaveTextContent(/^Now .*10°C/);
   });
 
   it('announces only the weather line', () => {

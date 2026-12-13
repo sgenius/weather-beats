@@ -59,6 +59,7 @@ vi.mock('tone', () => ({
   start: vi.fn().mockResolvedValue(undefined),
   getTransport: vi.fn(() => fakeTransport),
   immediate: vi.fn(() => 104.25),
+  now: vi.fn(() => 104.35),
   Frequency: vi.fn((note: number) => ({ toFrequency: () => note * 10 })),
   PolySynth: FakePolySynth,
   Synth: FakeSynth,
@@ -209,11 +210,20 @@ describe('ToneAudioRenderer', () => {
     expect(FakeGain.instances[1].gain.rampTo).toHaveBeenCalledWith(0.4, 0.05);
   });
 
-  it("getPositionSeconds() reads the transport's clock at the audible moment, not the lookahead", () => {
+  it('getPositionSeconds() reads the transport at the audible moment, not the lookahead', () => {
     const renderer = new ToneAudioRenderer();
 
-    expect(renderer.getPositionSeconds()).toBe(4.25);
-    expect(fakeTransport.getSecondsAtTime).toHaveBeenCalledWith(104.25);
+    expect(renderer.getPositionSeconds()).toBeCloseTo(4.25);
+    expect(fakeTransport.getSecondsAtTime).toHaveBeenLastCalledWith(104.25);
+  });
+
+  it('getPositionSeconds() never reads from before the latest transport command lands', () => {
+    const renderer = new ToneAudioRenderer();
+    renderer.pause();
+
+    expect(fakeTransport.pause).toHaveBeenLastCalledWith(104.35);
+    expect(renderer.getPositionSeconds()).toBeCloseTo(4.35);
+    expect(fakeTransport.getSecondsAtTime).toHaveBeenLastCalledWith(104.35);
   });
 
   it("waits for each chain's reverb to be ready before scheduling/starting playback", async () => {

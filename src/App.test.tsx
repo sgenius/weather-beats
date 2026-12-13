@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -120,17 +120,35 @@ describe('App', () => {
       2,
     );
     render(<App />);
-    expect(
-      screen.queryByRole('region', { name: "What you're hearing" }),
-    ).toBeNull();
+    const panel = within(
+      screen.getByRole('region', { name: "What you're hearing" }),
+    );
+    expect(panel.getByText(/^Press Play/)).toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole('button', { name: '▶ Play' }));
 
-    const panel = within(
-      await screen.findByRole('region', { name: "What you're hearing" }),
-    );
-    expect(panel.getByText('2.0s of 7s')).toBeInTheDocument();
+    expect(await panel.findByText('2.0s of 7s')).toBeInTheDocument();
     expect(panel.getByText(/^Now/)).toHaveTextContent('37°F');
+  });
+
+  it('switches the panel to a new piece only once play() has stopped the old one', async () => {
+    let started!: () => void;
+    vi.spyOn(ToneAudioRenderer.prototype, 'play').mockReturnValue(
+      new Promise<void>((resolve) => (started = resolve)),
+    );
+    vi.spyOn(ToneAudioRenderer.prototype, 'getPositionSeconds').mockReturnValue(
+      0,
+    );
+    render(<App />);
+    const panel = within(
+      screen.getByRole('region', { name: "What you're hearing" }),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Play' }));
+    expect(panel.getByText(/^Press Play/)).toBeInTheDocument();
+
+    await act(async () => started());
+    expect(panel.getByText('0.0s of 7s')).toBeInTheDocument();
   });
 
   it('shows an error message when the live weather request fails', async () => {
