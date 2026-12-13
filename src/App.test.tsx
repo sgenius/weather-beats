@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -149,6 +156,28 @@ describe('App', () => {
 
     await act(async () => started());
     expect(panel.getByText('0.0s of 7s')).toBeInTheDocument();
+  });
+
+  it('returns the panel to idle, its live region cleared, once the piece ends', async () => {
+    let ended!: () => void;
+    vi.spyOn(ToneAudioRenderer.prototype, 'play').mockImplementation(
+      async (_plan, onEnded) => {
+        ended = onEnded!;
+      },
+    );
+    vi.spyOn(ToneAudioRenderer.prototype, 'getPositionSeconds').mockReturnValue(
+      2,
+    );
+    render(<App />);
+    const region = screen.getByRole('region', { name: "What you're hearing" });
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Play' }));
+    const live = region.querySelector('[aria-live]');
+    await waitFor(() => expect(live).toHaveTextContent(/^Now/));
+
+    act(() => ended());
+
+    expect(within(region).getByText(/^Press Play/)).toBeInTheDocument();
+    expect(live).toBeEmptyDOMElement();
   });
 
   it('shows an error message when the live weather request fails', async () => {

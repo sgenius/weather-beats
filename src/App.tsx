@@ -56,10 +56,17 @@ function AppContent() {
       ? liveWeather.timeline
       : sandboxTimeline;
 
+  // Stopped (explicitly or at the end) puts the panel back to idle, clearing
+  // its live region - silent, unlike rewinding its weather line to "Now".
+  function markStopped() {
+    setTransportState('stopped');
+    setNowPlaying(undefined);
+  }
+
   async function handleRestart() {
     setTransportState('playing');
     const plan = buildScorePlan(activeTimeline, DEFAULT_MAPPING, mode);
-    await renderer.play(plan, () => setTransportState('stopped'));
+    await renderer.play(plan, markStopped);
     // Only now has play() stopped the previous piece: set earlier, the new
     // plan would briefly show at the old piece's position.
     setNowPlaying({ plan, timeline: activeTimeline });
@@ -77,7 +84,7 @@ function AppContent() {
 
   function handleStop() {
     renderer.stop();
-    setTransportState('stopped');
+    markStopped();
   }
 
   function handleVolumeChange(newVolume: number) {
