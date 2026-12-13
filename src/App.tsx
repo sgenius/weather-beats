@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { PlaybackMode } from './contracts';
+import type { PlaybackMode, ScorePlan, WeatherTimeline } from './contracts';
 import { PlaybackModeToggle } from './audio/PlaybackModeToggle';
 import { ToneAudioRenderer } from './audio/toneAudioRenderer';
 import {
@@ -7,6 +7,8 @@ import {
   type TransportState,
 } from './audio/TransportControls';
 import { DataDisplayPanel } from './display/DataDisplayPanel';
+import { usePlaybackPosition } from './hearing/usePlaybackPosition';
+import { WhatYoureHearingPanel } from './hearing/WhatYoureHearingPanel';
 import { LocationPicker } from './location/LocationPicker';
 import { LocationStatus } from './location/LocationStatus';
 import { useActiveLocation } from './location/useActiveLocation';
@@ -42,6 +44,13 @@ function AppContent() {
   const [transportState, setTransportState] =
     useState<TransportState>('stopped');
   const [volume, setVolume] = useState(1);
+  // What was last handed to the renderer - the panel must describe that,
+  // not a plan rebuilt from inputs that may have changed since.
+  const [nowPlaying, setNowPlaying] = useState<{
+    plan: ScorePlan;
+    timeline: WeatherTimeline;
+  }>();
+  const positionSeconds = usePlaybackPosition(renderer, transportState);
   const activeTimeline =
     liveWeather.status === 'ready' && liveWeather.timeline
       ? liveWeather.timeline
@@ -50,6 +59,7 @@ function AppContent() {
   async function handleRestart() {
     setTransportState('playing');
     const plan = buildScorePlan(activeTimeline, DEFAULT_MAPPING, mode);
+    setNowPlaying({ plan, timeline: activeTimeline });
     await renderer.play(plan, () => setTransportState('stopped'));
   }
 
@@ -96,6 +106,14 @@ function AppContent() {
         volume={volume}
         onVolumeChange={handleVolumeChange}
       />
+      {nowPlaying && (
+        <WhatYoureHearingPanel
+          plan={nowPlaying.plan}
+          timeline={nowPlaying.timeline}
+          unit={unit}
+          positionSeconds={positionSeconds}
+        />
+      )}
 
       {liveWeather.status === 'loading' && <p>Loading weather…</p>}
       {liveWeather.status === 'error' && (

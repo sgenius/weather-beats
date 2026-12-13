@@ -50,7 +50,7 @@ class FakeTransport {
   stop = vi.fn();
   pause = vi.fn();
   cancel = vi.fn();
-  seconds = 0;
+  getSecondsAtTime = vi.fn((time: number) => time - 100);
 }
 
 const fakeTransport = new FakeTransport();
@@ -58,6 +58,7 @@ const fakeTransport = new FakeTransport();
 vi.mock('tone', () => ({
   start: vi.fn().mockResolvedValue(undefined),
   getTransport: vi.fn(() => fakeTransport),
+  immediate: vi.fn(() => 104.25),
   Frequency: vi.fn((note: number) => ({ toFrequency: () => note * 10 })),
   PolySynth: FakePolySynth,
   Synth: FakeSynth,
@@ -208,11 +209,11 @@ describe('ToneAudioRenderer', () => {
     expect(FakeGain.instances[1].gain.rampTo).toHaveBeenCalledWith(0.4, 0.05);
   });
 
-  it("getPositionSeconds() reads the transport's own clock", () => {
+  it("getPositionSeconds() reads the transport's clock at the audible moment, not the lookahead", () => {
     const renderer = new ToneAudioRenderer();
-    fakeTransport.seconds = 4.25;
 
     expect(renderer.getPositionSeconds()).toBe(4.25);
+    expect(fakeTransport.getSecondsAtTime).toHaveBeenCalledWith(104.25);
   });
 
   it("waits for each chain's reverb to be ready before scheduling/starting playback", async () => {

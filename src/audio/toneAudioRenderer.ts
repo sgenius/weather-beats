@@ -195,6 +195,8 @@ export class ToneAudioRenderer implements AudioRenderer {
   }
 
   getPositionSeconds(): number {
-    return Tone.getTransport().seconds;
+    // Transport.seconds reads ahead by the context's scheduling lookahead;
+    // Tone.immediate() is what's actually reaching the speakers now.
+    return Tone.getTransport().getSecondsAtTime(Tone.immediate());
   }
 }

@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { ToneAudioRenderer } from './audio/toneAudioRenderer';
 import * as geocoding from './location/geocoding';
 import * as openMeteo from './weather/openMeteo';
 import { clearWeatherCache } from './weather/weatherCache';
@@ -111,6 +112,25 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled();
 
     expect(await screen.findByRole('button', { name: '▶ Play' })).toBeEnabled();
+  });
+
+  it('shows what is playing, from the live weather, once Play is pressed', async () => {
+    vi.spyOn(ToneAudioRenderer.prototype, 'play').mockResolvedValue();
+    vi.spyOn(ToneAudioRenderer.prototype, 'getPositionSeconds').mockReturnValue(
+      2,
+    );
+    render(<App />);
+    expect(
+      screen.queryByRole('region', { name: "What you're hearing" }),
+    ).toBeNull();
+
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Play' }));
+
+    const panel = within(
+      await screen.findByRole('region', { name: "What you're hearing" }),
+    );
+    expect(panel.getByText('2.0s of 7s')).toBeInTheDocument();
+    expect(panel.getByText(/^Now/)).toHaveTextContent('37°F');
   });
 
   it('shows an error message when the live weather request fails', async () => {

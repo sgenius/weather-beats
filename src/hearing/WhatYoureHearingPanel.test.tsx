@@ -56,6 +56,18 @@ describe('WhatYoureHearingPanel', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('max', '7');
   });
 
+  it('marks each forecast hour on the progress bar in Next 12h mode only', () => {
+    const { container, unmount } = renderPanel('next12h', 0);
+    const ticks = container.querySelectorAll('.hearing-ticks span');
+    expect(ticks).toHaveLength(12);
+    expect(ticks[0]).toHaveStyle({ left: `${(1 / 13) * 100}%` });
+    unmount();
+
+    expect(
+      renderPanel('now', 0).container.querySelector('.hearing-ticks'),
+    ).toBeNull();
+  });
+
   it('announces only the weather line', () => {
     renderPanel('next12h', 3);
     expect(screen.getByText(/^\+3h/)).toHaveAttribute('aria-live', 'polite');
