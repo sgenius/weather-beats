@@ -11,6 +11,8 @@ import { isValidTimeOfDay, type SandboxNowValues } from './sandboxTimeline';
 /** Now + the next 12 hours, like a live hourly forecast (PLAN.md §4.1). */
 export const SANDBOX_DRAFT_HOURS = 13;
 
+const HOUR_MS = 3_600_000;
+
 export interface SandboxHourValues {
   temperatureC: number;
   humidityPercent: number;
@@ -81,29 +83,35 @@ export function fillSandboxTrend(
 }
 
 /**
- * Builds the 13-sample WeatherTimeline the draft describes, hour by hour
- * from the browser's "today" at startTimeOfDay (rolling past midnight into
- * tomorrow). Like the one-hour sandbox, no timeZone is set, so it displays
- * in the browser's own zone. Throws on an invalid start time: callers gate
- * on isValidTimeOfDay first, as App does for the one-hour form.
+ * Builds the 13-sample WeatherTimeline the draft describes: "today" at
+ * startTimeOfDay in the browser's zone, then exactly one elapsed hour per
+ * sample (epoch arithmetic, not wall-clock hours, so a DST change can't
+ * repeat or skip a sample). Like the one-hour sandbox, no timeZone is set.
+ * Throws on an invalid start time or a draft that isn't 13 hours long:
+ * callers gate on isValidTimeOfDay first, as App does for the one-hour form.
  */
 export function sandboxDraftToTimeline(draft: SandboxDraft): WeatherTimeline {
   if (!isValidTimeOfDay(draft.startTimeOfDay)) {
     throw new RangeError(`Invalid time of day: "${draft.startTimeOfDay}"`);
   }
+  if (draft.hours.length !== SANDBOX_DRAFT_HOURS) {
+    throw new RangeError(
+      `Sandbox draft needs ${SANDBOX_DRAFT_HOURS} hours, got ${draft.hours.length}`,
+    );
+  }
   const [hours, minutes] = draft.startTimeOfDay.split(':').map(Number);
   const now = new Date();
+  const startMs = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hours,
+    minutes,
+  ).getTime();
   return {
     samples: draft.hours.map((hour, i): WeatherSample => {
-      const date = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        hours + i,
-        minutes,
-      );
       return {
-        epochMs: date.getTime(),
+        epochMs: startMs + i * HOUR_MS,
         temperatureC: hour.temperatureC,
         humidityPercent: hour.humidityPercent,
         cloudCoverPercent: hour.cloudCoverPercent,

@@ -26,9 +26,10 @@ export const DEFAULT_SANDBOX_VALUES: SandboxNowValues = {
 };
 
 /** An <input type="time"> reads "" while cleared or half-typed - not a
- * time a sample can be built from. */
+ * time a sample can be built from. Anchored and bounded, so "08:00x" or
+ * "24:00" can't slip through as NaN or a silent next-day rollover. */
 export function isValidTimeOfDay(timeOfDay: string): boolean {
-  return /^\d{2}:\d{2}/.test(timeOfDay);
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(timeOfDay);
 }
 
 /**

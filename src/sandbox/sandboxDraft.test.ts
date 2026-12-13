@@ -83,12 +83,12 @@ describe('sandboxDraftToTimeline', () => {
     expect(timeline.timeZone).toBeUndefined();
     const first = new Date(timeline.samples[0].epochMs);
     expect([first.getHours(), first.getMinutes()]).toEqual([14, 30]);
-    const last = new Date(timeline.samples[12].epochMs);
-    expect([last.getHours(), last.getMinutes()]).toEqual([2, 30]);
-    expect(last.getDate()).not.toBe(first.getDate());
+    expect(timeline.samples[12].epochMs - timeline.samples[0].epochMs).toBe(
+      12 * 3_600_000,
+    );
   });
 
-  it('keeps samples epochMs-ascending and zeroes amount without a type', () => {
+  it('spaces samples exactly one hour apart and zeroes amount without a type', () => {
     let draft = updateSandboxHour(flat(), 0, { precipitationAmountMm: 5 });
     draft = updateSandboxHour(draft, 1, {
       precipitationType: 'rain',
@@ -98,14 +98,17 @@ describe('sandboxDraftToTimeline', () => {
     expect(samples[0].precipitation).toEqual({ type: 'none', amountMm: 0 });
     expect(samples[1].precipitation).toEqual({ type: 'rain', amountMm: 2.5 });
     samples.slice(1).forEach((sample, i) => {
-      expect(sample.epochMs).toBeGreaterThan(samples[i].epochMs);
+      expect(sample.epochMs - samples[i].epochMs).toBe(3_600_000);
     });
   });
 
-  it('throws on an invalid start time instead of building NaN samples', () => {
+  it('throws on an invalid start time or a draft not 13 hours long', () => {
     expect(() =>
-      sandboxDraftToTimeline({ ...flat(), startTimeOfDay: '' }),
+      sandboxDraftToTimeline({ ...flat(), startTimeOfDay: '08:00x' }),
     ).toThrow(RangeError);
+    expect(() => sandboxDraftToTimeline({ ...flat(), hours: [] })).toThrow(
+      RangeError,
+    );
   });
 });
 
