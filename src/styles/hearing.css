@@ -1,0 +1,24 @@
+/* "What you're hearing" panel: hour ticks overlaid on the progress bar. */
+.hearing-progress {
+  position: relative;
+}
+
+.hearing-progress progress {
+  display: block;
+  width: 100%;
+}
+
+.hearing-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hearing-ticks span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
