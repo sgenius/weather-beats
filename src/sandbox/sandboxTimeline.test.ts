@@ -11,6 +11,13 @@ describe('isValidTimeOfDay', () => {
     expect(isValidTimeOfDay('')).toBe(false);
     expect(isValidTimeOfDay('8:')).toBe(false);
   });
+
+  it('rejects trailing junk and out-of-range hours or minutes', () => {
+    expect(isValidTimeOfDay('23:59')).toBe(true);
+    expect(isValidTimeOfDay('08:00x')).toBe(false);
+    expect(isValidTimeOfDay('24:00')).toBe(false);
+    expect(isValidTimeOfDay('12:60')).toBe(false);
+  });
 });
 
 describe('sandboxValuesToTimeline', () => {
