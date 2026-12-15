@@ -41,6 +41,34 @@ describe('SandboxTimelineEditor', () => {
     );
   });
 
+  it('keeps a cleared field empty without committing 0, until blur', () => {
+    const { onChange } = renderEditor();
+    const input = screen.getByLabelText('Temperature (°C) at 08:00');
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue(null);
+    fireEvent.blur(input);
+    expect(input).toHaveValue(18);
+  });
+
+  it('clamps out-of-range percentages and negative amounts', () => {
+    const rainy = updateSandboxHour(draft, 0, { precipitationType: 'rain' });
+    const { onChange } = renderEditor(rainy);
+    fireEvent.change(screen.getByLabelText('Humidity (%) at 08:00'), {
+      target: { value: '150' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      updateSandboxHour(rainy, 0, { humidityPercent: 100 }),
+    );
+    fireEvent.change(
+      screen.getByLabelText('Precipitation amount (mm) at 08:00'),
+      { target: { value: '-2' } },
+    );
+    expect(onChange).toHaveBeenLastCalledWith(
+      updateSandboxHour(rainy, 0, { precipitationAmountMm: 0 }),
+    );
+  });
+
   it('changes the start time', () => {
     const { onChange } = renderEditor();
     fireEvent.change(screen.getByLabelText('Start time'), {

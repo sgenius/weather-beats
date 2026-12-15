@@ -12,3 +12,10 @@
 .sandbox-editor input[type='number'] {
   width: 5.5em;
 }
+
+/* Scroll the table on its own at narrow widths (320px reflow, PLAN.md §6)
+   rather than the whole page sideways. */
+.sandbox-editor-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}

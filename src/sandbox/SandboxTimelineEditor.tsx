@@ -5,6 +5,7 @@ import {
   type SandboxDraft,
   type SandboxHourValues,
 } from './sandboxDraft';
+import { NumberCell } from './NumberCell';
 import { isValidTimeOfDay } from './sandboxTimeline';
 
 interface SandboxTimelineEditorProps {
@@ -49,78 +50,80 @@ export function SandboxTimelineEditor({
         onChange={(e) => onChange({ ...draft, startTimeOfDay: e.target.value })}
       />
 
-      <table>
-        <caption>Weather for each hour, in Celsius</caption>
-        <thead>
-          <tr>
-            <th scope="col">Hour</th>
-            {NUMBER_COLUMNS.map(({ label }) => (
-              <th key={label} scope="col">
-                {label}
-              </th>
-            ))}
-            <th scope="col">Precipitation</th>
-            <th scope="col">Amount (mm)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {draft.hours.map((hour, i) => {
-            const at = hourLabel(draft.startTimeOfDay, i);
-            return (
-              <tr key={i}>
-                <th scope="row">{at}</th>
-                {NUMBER_COLUMNS.map(({ field, label, max }) => (
-                  <td key={field}>
-                    <input
-                      type="number"
-                      aria-label={`${label} at ${at}`}
-                      min={max === undefined ? undefined : 0}
-                      max={max}
-                      value={hour[field]}
+      {/* Focusable so keyboard users can scroll it on narrow screens. */}
+      <div
+        className="sandbox-editor-scroll"
+        role="region"
+        aria-label="Hourly weather"
+        tabIndex={0}
+      >
+        <table>
+          <caption>Weather for each hour, in Celsius</caption>
+          <thead>
+            <tr>
+              <th scope="col">Hour</th>
+              {NUMBER_COLUMNS.map(({ label }) => (
+                <th key={label} scope="col">
+                  {label}
+                </th>
+              ))}
+              <th scope="col">Precipitation</th>
+              <th scope="col">Amount (mm)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {draft.hours.map((hour, i) => {
+              const at = hourLabel(draft.startTimeOfDay, i);
+              return (
+                <tr key={i}>
+                  <th scope="row">{at}</th>
+                  {NUMBER_COLUMNS.map(({ field, label, max }) => (
+                    <td key={field}>
+                      <NumberCell
+                        label={`${label} at ${at}`}
+                        min={max === undefined ? undefined : 0}
+                        max={max}
+                        value={hour[field]}
+                        onCommit={(value) => setHour(i, { [field]: value })}
+                      />
+                    </td>
+                  ))}
+                  <td>
+                    <select
+                      aria-label={`Precipitation at ${at}`}
+                      value={hour.precipitationType}
                       onChange={(e) =>
-                        setHour(i, { [field]: Number(e.target.value) })
+                        setHour(
+                          i,
+                          precipitationPatch(
+                            hour,
+                            e.target.value as PrecipitationType,
+                          ),
+                        )
+                      }
+                    >
+                      <option value="none">None</option>
+                      <option value="rain">Rain</option>
+                      <option value="snow">Snow</option>
+                    </select>
+                  </td>
+                  <td>
+                    <NumberCell
+                      label={`Precipitation amount (mm) at ${at}`}
+                      min={0}
+                      disabled={hour.precipitationType === 'none'}
+                      value={hour.precipitationAmountMm}
+                      onCommit={(value) =>
+                        setHour(i, { precipitationAmountMm: value })
                       }
                     />
                   </td>
-                ))}
-                <td>
-                  <select
-                    aria-label={`Precipitation at ${at}`}
-                    value={hour.precipitationType}
-                    onChange={(e) =>
-                      setHour(
-                        i,
-                        precipitationPatch(
-                          hour,
-                          e.target.value as PrecipitationType,
-                        ),
-                      )
-                    }
-                  >
-                    <option value="none">None</option>
-                    <option value="rain">Rain</option>
-                    <option value="snow">Snow</option>
-                  </select>
-                </td>
-                <td>
-                  <input
-                    type="number"
-                    aria-label={`Precipitation amount (mm) at ${at}`}
-                    min={0}
-                    disabled={hour.precipitationType === 'none'}
-                    value={hour.precipitationAmountMm}
-                    onChange={(e) =>
-                      setHour(i, {
-                        precipitationAmountMm: Number(e.target.value),
-                      })
-                    }
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </form>
   );
 }
