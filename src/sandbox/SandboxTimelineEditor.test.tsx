@@ -118,6 +118,15 @@ describe('SandboxTimelineEditor', () => {
     );
   });
 
+  it('accepts fractional values like 0.5 mm as valid input', () => {
+    renderEditor(updateSandboxHour(draft, 0, { precipitationType: 'rain' }));
+    const amount = screen.getByLabelText(
+      `Precipitation amount (mm) at ${at(8)}`,
+    );
+    fireEvent.change(amount, { target: { value: '0.5' } });
+    expect(amount).toBeValid();
+  });
+
   it('has no detectable accessibility violations', async () => {
     const { container } = renderEditor();
     expect(await axe(container)).toHaveNoViolations();

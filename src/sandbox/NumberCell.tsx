@@ -30,6 +30,9 @@ export function NumberCell({
     <input
       type="number"
       aria-label={label}
+      // Fractional values are valid: amounts like 0.5 mm, and the 0.1
+      // steps "fill trend" produces. Arrow keys still move by 1.
+      step="any"
       min={Number.isFinite(min) ? min : undefined}
       max={Number.isFinite(max) ? max : undefined}
       disabled={disabled}
