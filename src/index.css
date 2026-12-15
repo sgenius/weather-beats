@@ -1,6 +1,7 @@
 @import './styles/tokens.css';
 @import './styles/palettes.css';
 @import './styles/hearing.css';
+@import './styles/sandbox.css';
 
 * {
   box-sizing: border-box;
