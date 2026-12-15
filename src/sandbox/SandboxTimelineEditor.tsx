@@ -1,0 +1,148 @@
+import { useId } from 'react';
+import type { PrecipitationType } from '../contracts';
+import {
+  updateSandboxHour,
+  type SandboxDraft,
+  type SandboxHourValues,
+} from './sandboxDraft';
+import { isValidTimeOfDay } from './sandboxTimeline';
+
+interface SandboxTimelineEditorProps {
+  draft: SandboxDraft;
+  onChange: (draft: SandboxDraft) => void;
+}
+
+const DEFAULT_AMOUNT_MM = 1;
+
+type NumberField = Exclude<keyof SandboxHourValues, 'precipitationType'>;
+
+const NUMBER_COLUMNS: { field: NumberField; label: string; max?: number }[] = [
+  { field: 'temperatureC', label: 'Temperature (°C)' },
+  { field: 'humidityPercent', label: 'Humidity (%)', max: 100 },
+  { field: 'cloudCoverPercent', label: 'Cloud cover (%)', max: 100 },
+];
+
+/**
+ * Hour-by-hour authoring for the sandbox (step 9c): a start time plus one
+ * row per hour, now through +12h. Every input's accessible name carries
+ * its row's hour ("Temperature (°C) at 09:00"), since a screen reader
+ * moving between table cells otherwise hears only the column.
+ */
+export function SandboxTimelineEditor({
+  draft,
+  onChange,
+}: SandboxTimelineEditorProps) {
+  const id = useId();
+
+  function setHour(index: number, patch: Partial<SandboxHourValues>) {
+    onChange(updateSandboxHour(draft, index, patch));
+  }
+
+  return (
+    <form aria-label="Sandbox timeline" className="sandbox-editor">
+      <h2>Sandbox: describe the next 12 hours</h2>
+      <label htmlFor={`${id}-start`}>Start time</label>
+      <input
+        id={`${id}-start`}
+        type="time"
+        value={draft.startTimeOfDay}
+        onChange={(e) => onChange({ ...draft, startTimeOfDay: e.target.value })}
+      />
+
+      <table>
+        <caption>Weather for each hour, in Celsius</caption>
+        <thead>
+          <tr>
+            <th scope="col">Hour</th>
+            {NUMBER_COLUMNS.map(({ label }) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ))}
+            <th scope="col">Precipitation</th>
+            <th scope="col">Amount (mm)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {draft.hours.map((hour, i) => {
+            const at = hourLabel(draft.startTimeOfDay, i);
+            return (
+              <tr key={i}>
+                <th scope="row">{at}</th>
+                {NUMBER_COLUMNS.map(({ field, label, max }) => (
+                  <td key={field}>
+                    <input
+                      type="number"
+                      aria-label={`${label} at ${at}`}
+                      min={max === undefined ? undefined : 0}
+                      max={max}
+                      value={hour[field]}
+                      onChange={(e) =>
+                        setHour(i, { [field]: Number(e.target.value) })
+                      }
+                    />
+                  </td>
+                ))}
+                <td>
+                  <select
+                    aria-label={`Precipitation at ${at}`}
+                    value={hour.precipitationType}
+                    onChange={(e) =>
+                      setHour(
+                        i,
+                        precipitationPatch(
+                          hour,
+                          e.target.value as PrecipitationType,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="none">None</option>
+                    <option value="rain">Rain</option>
+                    <option value="snow">Snow</option>
+                  </select>
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    aria-label={`Precipitation amount (mm) at ${at}`}
+                    min={0}
+                    disabled={hour.precipitationType === 'none'}
+                    value={hour.precipitationAmountMm}
+                    onChange={(e) =>
+                      setHour(i, {
+                        precipitationAmountMm: Number(e.target.value),
+                      })
+                    }
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </form>
+  );
+}
+
+/** Starting rain or snow at 0 mm would play as dry: give it a light
+ * amount to start from. A dry hour's leftover amount is kept, unused. */
+function precipitationPatch(
+  hour: SandboxHourValues,
+  type: PrecipitationType,
+): Partial<SandboxHourValues> {
+  const startsDry = type !== 'none' && hour.precipitationAmountMm <= 0;
+  return {
+    precipitationType: type,
+    ...(startsDry && { precipitationAmountMm: DEFAULT_AMOUNT_MM }),
+  };
+}
+
+/** "HH:MM" for hour `i` after the start, wrapping past midnight; "+3h"
+ * while the start time is cleared or half-typed. */
+function hourLabel(startTimeOfDay: string, i: number): string {
+  if (!isValidTimeOfDay(startTimeOfDay)) return i === 0 ? 'Start' : `+${i}h`;
+  const [hours, minutes] = startTimeOfDay.split(':');
+  const hour = (Number(hours) + i) % 24;
+  return `${String(hour).padStart(2, '0')}:${minutes}`;
+}
