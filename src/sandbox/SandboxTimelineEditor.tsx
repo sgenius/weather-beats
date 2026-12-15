@@ -1,10 +1,12 @@
 import { useId } from 'react';
 import type { PrecipitationType } from '../contracts';
 import {
+  sandboxDraftToTimeline,
   updateSandboxHour,
   type SandboxDraft,
   type SandboxHourValues,
 } from './sandboxDraft';
+import { formatLocalTime } from '../display/formatWeather';
 import { NumberCell } from './NumberCell';
 import { isValidTimeOfDay } from './sandboxTimeline';
 
@@ -26,7 +28,7 @@ const NUMBER_COLUMNS: { field: NumberField; label: string; max?: number }[] = [
 /**
  * Hour-by-hour authoring for the sandbox (step 9c): a start time plus one
  * row per hour, now through +12h. Every input's accessible name carries
- * its row's hour ("Temperature (°C) at 09:00"), since a screen reader
+ * its row's hour ("Temperature (°C) at 9:00 AM"), since a screen reader
  * moving between table cells otherwise hears only the column.
  */
 export function SandboxTimelineEditor({
@@ -34,6 +36,8 @@ export function SandboxTimelineEditor({
   onChange,
 }: SandboxTimelineEditorProps) {
   const id = useId();
+
+  const labels = hourLabels(draft);
 
   function setHour(index: number, patch: Partial<SandboxHourValues>) {
     onChange(updateSandboxHour(draft, index, patch));
@@ -76,7 +80,7 @@ export function SandboxTimelineEditor({
           </thead>
           <tbody>
             {draft.hours.map((hour, i) => {
-              const at = hourLabel(draft.startTimeOfDay, i);
+              const at = labels[i];
               return (
                 <tr key={i}>
                   <th scope="row">{at}</th>
@@ -144,11 +148,14 @@ function precipitationPatch(
   };
 }
 
-/** "HH:MM" for hour `i` after the start, wrapping past midnight; "+3h"
- * while the start time is cleared or half-typed. */
-function hourLabel(startTimeOfDay: string, i: number): string {
-  if (!isValidTimeOfDay(startTimeOfDay)) return i === 0 ? 'Start' : `+${i}h`;
-  const [hours, minutes] = startTimeOfDay.split(':');
-  const hour = (Number(hours) + i) % 24;
-  return `${String(hour).padStart(2, '0')}:${minutes}`;
+/** Each row's local time, from the same epochMs playback uses, so a DST
+ * change can't make a row disagree with the "what you're hearing" panel;
+ * offsets ("Start", "+3h") while the start time is cleared or half-typed. */
+function hourLabels(draft: SandboxDraft): string[] {
+  if (!isValidTimeOfDay(draft.startTimeOfDay)) {
+    return draft.hours.map((_, i) => (i === 0 ? 'Start' : `+${i}h`));
+  }
+  return sandboxDraftToTimeline(draft).samples.map((sample) =>
+    formatLocalTime(sample.epochMs),
+  );
 }

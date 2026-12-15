@@ -1,11 +1,26 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { describe, expect, it, vi } from 'vitest';
+import { formatLocalTime } from '../display/formatWeather';
 import { SandboxTimelineEditor } from './SandboxTimelineEditor';
 import { createSandboxDraft, updateSandboxHour } from './sandboxDraft';
 import { DEFAULT_SANDBOX_VALUES } from './sandboxTimeline';
 
 const draft = createSandboxDraft(DEFAULT_SANDBOX_VALUES);
+
+/** The row label for a wall-clock time today, as the editor formats it. */
+function at(hours: number, minutes = 0): string {
+  const now = new Date();
+  return formatLocalTime(
+    new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      hours,
+      minutes,
+    ).getTime(),
+  );
+}
 
 function renderEditor(value = draft) {
   const onChange = vi.fn();
@@ -20,8 +35,8 @@ describe('SandboxTimelineEditor', () => {
     renderEditor({ ...draft, startTimeOfDay: '20:30' });
     const rowHeaders = screen.getAllByRole('rowheader');
     expect(rowHeaders).toHaveLength(13);
-    expect(rowHeaders[0]).toHaveTextContent('20:30');
-    expect(rowHeaders[12]).toHaveTextContent('08:30');
+    expect(rowHeaders[0]).toHaveTextContent(at(20, 30));
+    expect(rowHeaders[12]).toHaveTextContent(at(32, 30));
   });
 
   it('labels rows by offset while the start time is cleared', () => {
@@ -33,7 +48,7 @@ describe('SandboxTimelineEditor', () => {
 
   it('updates only the edited hour', () => {
     const { onChange } = renderEditor();
-    fireEvent.change(screen.getByLabelText('Temperature (°C) at 10:00'), {
+    fireEvent.change(screen.getByLabelText(`Temperature (°C) at ${at(10)}`), {
       target: { value: '25' },
     });
     expect(onChange).toHaveBeenCalledWith(
@@ -43,7 +58,7 @@ describe('SandboxTimelineEditor', () => {
 
   it('keeps a cleared field empty without committing 0, until blur', () => {
     const { onChange } = renderEditor();
-    const input = screen.getByLabelText('Temperature (°C) at 08:00');
+    const input = screen.getByLabelText(`Temperature (°C) at ${at(8)}`);
     fireEvent.change(input, { target: { value: '' } });
     expect(onChange).not.toHaveBeenCalled();
     expect(input).toHaveValue(null);
@@ -54,14 +69,14 @@ describe('SandboxTimelineEditor', () => {
   it('clamps out-of-range percentages and negative amounts', () => {
     const rainy = updateSandboxHour(draft, 0, { precipitationType: 'rain' });
     const { onChange } = renderEditor(rainy);
-    fireEvent.change(screen.getByLabelText('Humidity (%) at 08:00'), {
+    fireEvent.change(screen.getByLabelText(`Humidity (%) at ${at(8)}`), {
       target: { value: '150' },
     });
     expect(onChange).toHaveBeenLastCalledWith(
       updateSandboxHour(rainy, 0, { humidityPercent: 100 }),
     );
     fireEvent.change(
-      screen.getByLabelText('Precipitation amount (mm) at 08:00'),
+      screen.getByLabelText(`Precipitation amount (mm) at ${at(8)}`),
       { target: { value: '-2' } },
     );
     expect(onChange).toHaveBeenLastCalledWith(
@@ -83,16 +98,16 @@ describe('SandboxTimelineEditor', () => {
   it('enables an hour’s amount only once it has precipitation', () => {
     renderEditor(updateSandboxHour(draft, 1, { precipitationType: 'rain' }));
     expect(
-      screen.getByLabelText('Precipitation amount (mm) at 08:00'),
+      screen.getByLabelText(`Precipitation amount (mm) at ${at(8)}`),
     ).toBeDisabled();
     expect(
-      screen.getByLabelText('Precipitation amount (mm) at 09:00'),
+      screen.getByLabelText(`Precipitation amount (mm) at ${at(9)}`),
     ).toBeEnabled();
   });
 
   it('starts new rain at 1 mm rather than a silent 0 mm', () => {
     const { onChange } = renderEditor();
-    fireEvent.change(screen.getByLabelText('Precipitation at 08:00'), {
+    fireEvent.change(screen.getByLabelText(`Precipitation at ${at(8)}`), {
       target: { value: 'rain' },
     });
     expect(onChange).toHaveBeenCalledWith(
