@@ -50,11 +50,14 @@ export function SandboxTimelineEditor({
         onChange={(e) => onChange({ ...draft, startTimeOfDay: e.target.value })}
       />
 
-      {/* Focusable so keyboard users can scroll it on narrow screens. */}
+      {/* Focusable so keyboard users can scroll it on narrow screens
+          (WCAG 2.1.1; axe's scrollable-region-focusable), which the
+          lint rule below doesn't account for. */}
       <div
         className="sandbox-editor-scroll"
         role="region"
         aria-label="Hourly weather"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
       >
         <table>
