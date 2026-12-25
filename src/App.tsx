@@ -19,12 +19,15 @@ import {
   PlaybackSourceToggle,
   type PlaybackSource,
 } from './sandbox/PlaybackSourceToggle';
-import { SandboxNowForm } from './sandbox/SandboxNowForm';
+import {
+  createSandboxDraft,
+  sandboxDraftToTimeline,
+  type SandboxDraft,
+} from './sandbox/sandboxDraft';
+import { SandboxTimelineEditor } from './sandbox/SandboxTimelineEditor';
 import {
   DEFAULT_SANDBOX_VALUES,
   isValidTimeOfDay,
-  sandboxValuesToTimeline,
-  type SandboxNowValues,
 } from './sandbox/sandboxTimeline';
 import { buildScorePlan } from './sonification/buildScorePlan';
 import { DEFAULT_MAPPING } from './sonification/defaultMapping';
@@ -36,10 +39,16 @@ import { useTemperatureUnit } from './units/useTemperatureUnit';
 import { useWeatherTimeline } from './weather/useWeatherTimeline';
 
 function AppContent() {
-  const [sandboxValues, setSandboxValues] = useState<SandboxNowValues>(
-    DEFAULT_SANDBOX_VALUES,
+  const [sandboxDraft, setSandboxDraft] = useState(() =>
+    createSandboxDraft(DEFAULT_SANDBOX_VALUES),
   );
-  const sandboxTimeline = sandboxValuesToTimeline(sandboxValues);
+  // While the start time is cleared or half-typed, the preview and theme
+  // keep the last complete one rather than vanishing mid-edit.
+  const [sandboxStart, setSandboxStart] = useState(sandboxDraft.startTimeOfDay);
+  const sandboxTimeline = sandboxDraftToTimeline({
+    ...sandboxDraft,
+    startTimeOfDay: sandboxStart,
+  });
   const { location, setSearchedLocation } = useActiveLocation();
   const [unit, setUnit] = useTemperatureUnit();
   const liveWeather = useWeatherTimeline(location.coordinates);
@@ -51,7 +60,8 @@ function AppContent() {
   const activeTimeline =
     activeSource === 'sandbox' ? sandboxTimeline : liveWeather.timeline;
   const sandboxIncomplete =
-    activeSource === 'sandbox' && !isValidTimeOfDay(sandboxValues.timeOfDay);
+    activeSource === 'sandbox' &&
+    !isValidTimeOfDay(sandboxDraft.startTimeOfDay);
   useWeatherStateTheme(
     classifyWeatherState((activeTimeline ?? sandboxTimeline).samples[0]),
   );
@@ -77,6 +87,13 @@ function AppContent() {
   function markStopped() {
     setTransportState('stopped');
     setNowPlaying(undefined);
+  }
+
+  function handleSandboxChange(draft: SandboxDraft) {
+    setSandboxDraft(draft);
+    if (isValidTimeOfDay(draft.startTimeOfDay)) {
+      setSandboxStart(draft.startTimeOfDay);
+    }
   }
 
   async function handleRestart() {
@@ -115,7 +132,8 @@ function AppContent() {
       <p>
         Stage 1 in progress. The page theme reflects the classified weather
         state (PLAN.md §5.1) of the weather being played - switch to the sandbox
-        and try adding rain or dropping the temperature below 10°C.
+        and try adding rain or dropping the temperature below 10°C in its first
+        hour.
       </p>
       <LocationStatus location={location} />
       <LocationPicker onLocate={setSearchedLocation} />
@@ -135,7 +153,7 @@ function AppContent() {
         state={transportState}
         restartDisabled={!activeTimeline || sandboxIncomplete}
         restartDisabledLabel={
-          sandboxIncomplete ? '▶ Play (set a time of day)' : undefined
+          sandboxIncomplete ? '▶ Play (set a start time)' : undefined
         }
         onRestart={handleRestart}
         onPause={handlePause}
@@ -167,7 +185,10 @@ function AppContent() {
         unit={unit}
         heading="Sandbox preview"
       />
-      <SandboxNowForm values={sandboxValues} onChange={setSandboxValues} />
+      <SandboxTimelineEditor
+        draft={sandboxDraft}
+        onChange={handleSandboxChange}
+      />
     </main>
   );
 }

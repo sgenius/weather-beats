@@ -18,4 +18,15 @@
 .sandbox-editor-scroll {
   max-width: 100%;
   overflow-x: auto;
+  /* Keep a focused cell clear of the pinned Hour column (WCAG 2.4.11). */
+  scroll-padding-inline-start: 6rem;
+}
+
+/* Pin the Hour column, so it's clear which hour a scrolled row is. */
+.sandbox-editor tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--bg);
+  white-space: nowrap;
 }

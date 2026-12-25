@@ -10,10 +10,13 @@ import { axe } from 'jest-axe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ToneAudioRenderer } from './audio/toneAudioRenderer';
+import { formatLocalTime } from './display/formatWeather';
 import {
-  DEFAULT_SANDBOX_VALUES,
-  sandboxValuesToTimeline,
-} from './sandbox/sandboxTimeline';
+  createSandboxDraft,
+  sandboxDraftToTimeline,
+  updateSandboxHour,
+} from './sandbox/sandboxDraft';
+import { DEFAULT_SANDBOX_VALUES } from './sandbox/sandboxTimeline';
 import { buildScorePlan } from './sonification/buildScorePlan';
 import { DEFAULT_MAPPING } from './sonification/defaultMapping';
 import * as geocoding from './location/geocoding';
@@ -36,6 +39,19 @@ const fakeForecast: openMeteo.OpenMeteoResponse = {
   daily: { temperature_2m_max: [5], temperature_2m_min: [1] },
 };
 
+const sandboxDraft = createSandboxDraft(DEFAULT_SANDBOX_VALUES);
+const sandboxTimes = sandboxDraftToTimeline(sandboxDraft).samples.map(
+  ({ epochMs }) => formatLocalTime(epochMs),
+);
+
+/** Edits one cell of the sandbox editor, by column label and hour index. */
+function editSandbox(column: string, hour: number, value: string) {
+  fireEvent.change(
+    screen.getByLabelText(`${column} at ${sandboxTimes[hour]}`),
+    { target: { value } },
+  );
+}
+
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -52,18 +68,14 @@ describe('App', () => {
 
   it('updates the display panel when the sandbox input changes', () => {
     render(<App />);
-    fireEvent.change(screen.getByLabelText('Temperature (°C)'), {
-      target: { value: '30' },
-    });
+    editSandbox('Temperature (°C)', 0, '30');
     // Sandbox input is always Celsius; the panel shows the default unit (°F).
     expect(screen.getByText('86°F')).toBeInTheDocument();
   });
 
   it('converts the displayed temperature when the unit toggle changes', () => {
     render(<App />);
-    fireEvent.change(screen.getByLabelText('Temperature (°C)'), {
-      target: { value: '30' },
-    });
+    editSandbox('Temperature (°C)', 0, '30');
     expect(screen.getByText('86°F')).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('°C'));
@@ -76,17 +88,11 @@ describe('App', () => {
     fireEvent.click(screen.getByLabelText('Sandbox'));
     expect(document.documentElement.dataset.state).toBe('fair');
 
-    fireEvent.change(screen.getByLabelText('Precipitation'), {
-      target: { value: 'rain' },
-    });
+    editSandbox('Precipitation', 0, 'rain');
     expect(document.documentElement.dataset.state).toBe('rainy');
 
-    fireEvent.change(screen.getByLabelText('Precipitation'), {
-      target: { value: 'none' },
-    });
-    fireEvent.change(screen.getByLabelText('Temperature (°C)'), {
-      target: { value: '5' },
-    });
+    editSandbox('Precipitation', 0, 'none');
+    editSandbox('Temperature (°C)', 0, '5');
     expect(document.documentElement.dataset.state).toBe('too-cold');
   });
 
@@ -204,56 +210,67 @@ describe('App', () => {
       .mockResolvedValue();
     render(<App />);
     fireEvent.click(screen.getByLabelText('Sandbox'));
-    fireEvent.change(screen.getByLabelText('Temperature (°C)'), {
-      target: { value: '30' },
-    });
+    editSandbox('Temperature (°C)', 0, '30');
 
     fireEvent.click(await screen.findByRole('button', { name: '▶ Play' }));
 
     const [plan] = play.mock.calls[0];
     const expected = buildScorePlan(
-      sandboxValuesToTimeline({ ...DEFAULT_SANDBOX_VALUES, temperatureC: 30 }),
+      sandboxDraftToTimeline(
+        updateSandboxHour(sandboxDraft, 0, { temperatureC: 30 }),
+      ),
       DEFAULT_MAPPING,
       'now',
     );
     expect(plan.tracks).toEqual(expected.tracks);
   });
 
-  it('offers only Now mode for the one-hour sandbox, keeping Next 12h for live weather', async () => {
-    const forecast = structuredClone(fakeForecast);
-    const hours = Array.from({ length: 13 }, (_, i) => i);
-    forecast.hourly = {
-      time: hours.map((i) => `2026-09-24T${String(9 + i).padStart(2, '0')}:00`),
-      temperature_2m: hours.map(() => 3),
-      relative_humidity_2m: hours.map(() => 61),
-      cloud_cover: hours.map(() => 45),
-      precipitation: hours.map(() => 0),
-      snowfall: hours.map(() => 0),
-    };
-    vi.spyOn(openMeteo, 'fetchForecast').mockResolvedValue(forecast);
+  it('plays a trend authored in the sandbox in Next 12h mode', async () => {
+    const play = vi
+      .spyOn(ToneAudioRenderer.prototype, 'play')
+      .mockResolvedValue();
     render(<App />);
-    fireEvent.click(await screen.findByLabelText('Next 12h (12s)'));
-    await screen.findByRole('heading', { name: 'Live weather' });
-
     fireEvent.click(screen.getByLabelText('Sandbox'));
+    fireEvent.click(screen.getByLabelText('Next 12h (12s)'));
+    editSandbox('Temperature (°C)', 12, '30');
+
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Play' }));
+
+    const [plan] = play.mock.calls[0];
+    const expected = buildScorePlan(
+      sandboxDraftToTimeline(
+        updateSandboxHour(sandboxDraft, 12, { temperatureC: 30 }),
+      ),
+      DEFAULT_MAPPING,
+      'next12h',
+    );
+    expect(plan.tracks).toEqual(expected.tracks);
+  });
+
+  it('offers only Now mode for one-hour live weather, keeping Next 12h for the sandbox', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByLabelText('Next 12h (12s)'));
+    await screen.findByRole('heading', { name: 'Live weather' });
     expect(
       screen.getByLabelText('Next 12h (12s) (unavailable)'),
     ).toBeDisabled();
     expect(screen.getByLabelText('Now (6s)')).toBeChecked();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Live weather' }));
+    fireEvent.click(screen.getByLabelText('Sandbox'));
     expect(screen.getByLabelText('Next 12h (12s)')).toBeChecked();
   });
 
-  it('disables Play while the sandbox has no time of day, instead of throwing', () => {
+  it('disables Play while the start time is cleared, keeping the last preview', () => {
     render(<App />);
     fireEvent.click(screen.getByLabelText('Sandbox'));
-    fireEvent.change(screen.getByLabelText('Time of day'), {
+    fireEvent.change(screen.getByLabelText('Start time'), {
       target: { value: '' },
     });
     expect(
-      screen.getByRole('button', { name: '▶ Play (set a time of day)' }),
+      screen.getByRole('button', { name: '▶ Play (set a start time)' }),
     ).toBeDisabled();
+    const preview = screen.getByRole('region', { name: 'Sandbox preview' });
+    expect(within(preview).getByText(sandboxTimes[0])).toBeInTheDocument();
   });
 
   it('shows an error and offers only the sandbox when the live weather request fails', async () => {

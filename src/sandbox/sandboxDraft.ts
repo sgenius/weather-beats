@@ -1,5 +1,5 @@
-// Pure model for the multi-hour sandbox (step 9b): the 13-hour draft the
-// 9c editor will author, a "fill trend" helper, and its WeatherTimeline.
+// Pure model for the multi-hour sandbox (step 9b): the 13-hour draft
+// SandboxTimelineEditor authors, a "fill trend" helper, and its WeatherTimeline.
 import type {
   PrecipitationType,
   WeatherSample,
@@ -31,7 +31,7 @@ export interface SandboxDraft {
 /** The values "fill trend" can ramp: the continuous ones. */
 export type TrendField = Exclude<keyof SandboxHourValues, 'precipitationType'>;
 
-/** A flat draft: every hour holds the one-hour sandbox's values. */
+/** A flat draft: every hour holds the same values. */
 export function createSandboxDraft(values: SandboxNowValues): SandboxDraft {
   const { timeOfDay, ...hour } = values;
   return {
@@ -86,9 +86,9 @@ export function fillSandboxTrend(
  * Builds the 13-sample WeatherTimeline the draft describes: "today" at
  * startTimeOfDay in the browser's zone, then exactly one elapsed hour per
  * sample (epoch arithmetic, not wall-clock hours, so a DST change can't
- * repeat or skip a sample). Like the one-hour sandbox, no timeZone is set.
+ * repeat or skip a sample). No timeZone is set: the sandbox has no location.
  * Throws on an invalid start time or a draft that isn't 13 hours long:
- * callers gate on isValidTimeOfDay first, as App does for the one-hour form.
+ * callers gate on isValidTimeOfDay first, as App does.
  */
 export function sandboxDraftToTimeline(draft: SandboxDraft): WeatherTimeline {
   if (!isValidTimeOfDay(draft.startTimeOfDay)) {
