@@ -160,6 +160,18 @@ describe('buildScorePlan - "next12h" mode', () => {
     ]);
   });
 
+  it('sounds rain that only starts at +12h, during the fade', () => {
+    const samples = hourlySamples(13, (i) => ({
+      precipitation: { type: 'rain', amountMm: i === 12 ? 10 : 0 },
+    }));
+    const plan = buildScorePlan(timeline(samples), DEFAULT_MAPPING, 'next12h');
+    const notes = track(plan, 'percussion').notes;
+    const fading = notes.filter((n) => n.startSeconds >= 12);
+    expect(fading.length).toBeGreaterThan(0);
+    for (const n of fading) expect(n.velocity).toBeCloseTo(0.9);
+    for (const n of notes) expect(n.startSeconds).toBeLessThan(13);
+  });
+
   it('keeps the percussion pulse bpm-locked across all 12s, louder once rain starts', () => {
     const samples = hourlySamples(13, (i) => ({
       precipitation: { amountMm: i < 6 ? 0 : 9, type: i < 6 ? 'none' : 'rain' },
