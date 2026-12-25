@@ -155,12 +155,11 @@ function hourLabels(draft: SandboxDraft): string[] {
   if (!isValidTimeOfDay(draft.startTimeOfDay)) {
     return draft.hours.map((_, i) => (i === 0 ? 'Start' : `+${i}h`));
   }
-  const seen = new Set<string>();
-  return sandboxDraftToTimeline(draft).samples.map((sample, i) => {
-    const time = formatLocalTime(sample.epochMs);
-    // A fall-back DST change repeats a clock time; keep names unique.
-    const label = seen.has(time) ? `${time} (+${i}h)` : time;
-    seen.add(time);
-    return label;
-  });
+  const times = sandboxDraftToTimeline(draft).samples.map((sample) =>
+    formatLocalTime(sample.epochMs),
+  );
+  // A fall-back DST change repeats a clock time; keep names unique.
+  return times.map((time, i) =>
+    times.indexOf(time) < i ? `${time} (+${i}h)` : time,
+  );
 }
