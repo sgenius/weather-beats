@@ -56,20 +56,23 @@ function chordFor(root: number, isMajor: boolean): number[] {
   return [root, root + (isMajor ? 4 : 3), root + 7];
 }
 
-/** An even, bpm-locked pulse across `durationSeconds`, never empty -
- * percussion (and the shared tempo) is always present; only each beat's
- * `velocityAt` its own start time varies. */
+/** An even, bpm-locked pulse, `beatCount` beats per `durationSeconds`,
+ * running until `endSeconds` - percussion (and the shared tempo) is always
+ * present; only each beat's `velocityAt` its own start time varies. */
 function percussionPulse(
   durationSeconds: number,
-  count: number,
+  beatCount: number,
+  endSeconds: number,
   velocityAt: (startSeconds: number) => number,
 ): NoteEvent[] {
-  const spacing = durationSeconds / count;
+  const count = Math.ceil((endSeconds * beatCount) / durationSeconds);
   return Array.from({ length: count }, (_, i) => {
-    const startSeconds = i * spacing;
+    // Multiply first: i * spacing can round a beat at 12s down to 11.99…,
+    // reading the wrong hour's sample.
+    const startSeconds = (i * durationSeconds) / beatCount;
     return {
       startSeconds,
-      durationSeconds: Math.min(0.15, spacing),
+      durationSeconds: Math.min(0.15, durationSeconds / beatCount),
       midiNotes: [PERCUSSION_NOTE],
       velocity: velocityAt(startSeconds),
     };
@@ -129,7 +132,8 @@ function applySampleLevers(
 
 /** Steady, bpm-locked pulse (PLAN.md §4.4) across the whole plan - each
  * beat's volume reflects the sample covering the second it falls in;
- * precipitation never silences the pulse itself. */
+ * precipitation never silences the pulse itself. A full forecast's +12h
+ * sample plays during the fade, so the pulse carries on through it. */
 function applyPercussion(
   tracks: Map<TrackId, TrackScore>,
   mapping: MappingConfig,
@@ -138,14 +142,21 @@ function applyPercussion(
   durationSeconds: number,
 ): void {
   const beatCount = Math.max(1, Math.round((bpm / 60) * durationSeconds));
-  const notes = percussionPulse(durationSeconds, beatCount, (startSeconds) => {
+  const endSeconds = Math.max(durationSeconds, samples.length);
+  const velocityAt = (startSeconds: number) => {
     const sampleIndex = Math.min(Math.floor(startSeconds), samples.length - 1);
     const precipValue = normalize(
       samples[sampleIndex].precipitation.amountMm,
       ...PRECIPITATION_DOMAIN_MM,
     );
     return lerp(...PERCUSSION_VELOCITY_RANGE, precipValue);
-  });
+  };
+  const notes = percussionPulse(
+    durationSeconds,
+    beatCount,
+    endSeconds,
+    velocityAt,
+  );
   for (const trackId of tracksFor(mapping, 'precipitation', 'volume')) {
     const track = tracks.get(trackId);
     if (track) track.notes.push(...notes);
